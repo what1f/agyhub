@@ -86,13 +86,14 @@ func (a *Assets) BuildSW(precache []string) []byte {
 }
 
 // BootCSS styles the fallback splash and instant last-frame DOM snapshot overlay.
-// Uses CSS variable --agyhub-bg initialized synchronously from Antigravity's actual last theme
-// (avoiding dark->light flash when iOS is in Dark Mode but Antigravity uses Light Theme).
+// Overrides agy --hub's `body{background-color:transparent}` (which causes iOS PWA
+// to sample a black backing window for the status bar) and compiled_tailwind.css's
+// dark `:root{--background:#101010}` fallback before main.js applies Light theme tokens.
 func BootCSS() string {
 	return `<style id="agyhub-boot-css">` +
-		`:root{--agyhub-bg:#ffffff}` +
-		`@media(prefers-color-scheme:dark){:root{--agyhub-bg:#070708}}` +
-		`html{background:var(--agyhub-bg)}` +
+		`:root{--agyhub-bg:#ffffff;--background:#ffffff;--shell:#ffffff;--sidebar:#f7f7f8;--content:#ffffff;--foreground:#111113;--secondary:rgba(0,0,0,.05);--muted:rgba(0,0,0,.04);--border:rgba(0,0,0,.08)}` +
+		`@media(prefers-color-scheme:dark){:root{--agyhub-bg:#070708;--background:#070708;--shell:#111114;--sidebar:#111114;--content:#070708;--foreground:#ffffff;--secondary:rgba(255,255,255,.075);--muted:rgba(255,255,255,.042);--border:rgba(255,255,255,.06)}}` +
+		`html,body{background-color:var(--agyhub-bg) !important}` +
 		`#agyhub-splash{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:var(--agyhub-bg);transition:opacity .15s ease;pointer-events:none}` +
 		`#agyhub-splash img{width:68px;height:68px;border-radius:16px;display:block}` +
 		`#agyhub-snap{position:fixed;inset:0;z-index:2147483645;overflow:hidden;background:var(--agyhub-bg);transition:opacity .14s ease;pointer-events:none}` +

@@ -113,7 +113,7 @@ func (g *Guard) HandlePair(w http.ResponseWriter, r *http.Request) {
 	}
 	g.SetSessionCookie(w, r)
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/?_fresh=1", http.StatusFound)
 }
 
 func (g *Guard) HandleLogin(w http.ResponseWriter, r *http.Request) {

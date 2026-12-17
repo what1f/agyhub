@@ -1,6 +1,14 @@
 (function () {
   "use strict";
   var opts = window.__AGYHUB_OPTS__ || { prewarm: true, snapshot: true };
+  // Clean ?_fresh=1 from URL bar after pairing so Add-to-Home-Screen bookmarks clean "/".
+  try {
+    if (window.location.search.indexOf("_fresh=1") !== -1 && window.history && window.history.replaceState) {
+      var cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("_fresh");
+      window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+  } catch (_) {}
   var metrics = (window.__AGYHUB_METRICS__ = {
     bootStart: performance.now(),
     prewarmReceived: 0,

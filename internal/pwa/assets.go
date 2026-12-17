@@ -68,7 +68,17 @@ func (a *Assets) BuildManifest(authenticated bool, authToken string) []byte {
 	return raw
 }
 
+// ShellVersion returns a short hash of ShimJS + BootCSS so SW detects HTML shell upgrades.
+func ShellVersion() string {
+	h := sha256.New()
+	h.Write([]byte(ShimJS))
+	h.Write([]byte(BootCSS()))
+	return hex.EncodeToString(h.Sum(nil)[:6])
+}
+
 // BuildSW compiles sw.js with version hash and precache asset list.
+// Hashes swTemplate + precache + ShimJS + BootCSS so any shell/shim update automatically
+// rotates VERSION and purges stale SHELL_CACHE entries on all clients.
 func (a *Assets) BuildSW(precache []string) []byte {
 	all := make([]string, 0, len(precache)+2)
 	all = append(all, precache...)
@@ -78,6 +88,8 @@ func (a *Assets) BuildSW(precache []string) []byte {
 	h := sha256.New()
 	h.Write([]byte(swTemplate))
 	h.Write(preJSON)
+	h.Write([]byte(ShimJS))
+	h.Write([]byte(BootCSS()))
 	ver := hex.EncodeToString(h.Sum(nil)[:6])
 
 	out := strings.ReplaceAll(swTemplate, "__VERSION__", ver)
@@ -109,10 +121,12 @@ func (a *Assets) HeadInject(prewarm, snapshot bool) string {
 			`<meta name="mobile-web-app-capable" content="yes">`+
 			`<meta name="apple-mobile-web-app-title" content="Antigravity">`+
 			`<meta name="apple-mobile-web-app-status-bar-style" content="default">`+
+			`<meta name="agyhub-shell" content="%s">`+
 			`<meta id="agyhub-theme-color" name="theme-color" content="#ffffff">`+
 			`%s`+
 			`<script>window.__AGYHUB_OPTS__=%s;%s</script>`,
 		a.IconURL("apple-touch-icon.png"),
+		ShellVersion(),
 		BootCSS(),
 		optsJSON,
 		ShimJS,

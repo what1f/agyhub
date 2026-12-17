@@ -7,9 +7,10 @@ const SHELL_KEY = "/__agyhub_shell";
 const STATIC_RE = /\.(?:js|mjs|css|map|woff2?|ttf|otf|png|jpe?g|gif|svg|webp|ico|wasm)$/i;
 const CDN_RE = /(?:^|\.)(?:fonts\.googleapis\.com|fonts\.gstatic\.com|fonts\.googleusercontent\.com|www\.gstatic\.com|ssl\.gstatic\.com)$/;
 
-function mainAssetHash(html) {
-  const m = /\/main\.js\?v=([a-zA-Z0-9_-]+)/.exec(html || "");
-  return m ? m[1] : "";
+function shellVersionOf(html) {
+  const m1 = /\/main\.js\?v=([a-zA-Z0-9_-]+)/.exec(html || "");
+  const m2 = /name="agyhub-shell"\s+content="([a-zA-Z0-9_-]+)"/.exec(html || "");
+  return (m1 ? m1[1] : "") + ":" + (m2 ? m2[1] : "");
 }
 
 async function fetchFreshShell() {
@@ -35,9 +36,9 @@ async function fetchFreshShell() {
   return { res, unauthorized: false, text };
 }
 
-async function handleShell(event) {
+async function handleShell(event, forceFresh) {
   const sc = await caches.open(SHELL_CACHE);
-  const cached = await sc.match(SHELL_KEY);
+  const cached = forceFresh ? null : await sc.match(SHELL_KEY);
   const netPromise = fetchFreshShell().catch(() => null);
 
   if (cached) {
@@ -52,10 +53,10 @@ async function handleShell(event) {
           }
           return;
         }
-        // Only notify if agy itself upgraded (main.js hash changed); never reload on hub CSRF rotation.
-        const oldHash = mainAssetHash(oldText);
-        const newHash = mainAssetHash(fresh.text);
-        if (oldHash && newHash && oldHash !== newHash) {
+        // Reload if agy upgraded OR agyhub shell/shim updated; never reload on hub CSRF rotation.
+        const oldVer = shellVersionOf(oldText);
+        const newVer = shellVersionOf(fresh.text);
+        if (oldVer && newVer && oldVer !== newVer) {
           const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
           for (const c of clients) {
             try { c.postMessage({ type: "agyhub-app-updated" }); } catch (_) {}
@@ -110,7 +111,7 @@ self.addEventListener("fetch", (event) => {
       return;
     }
     if (req.mode === "navigate" && url.pathname === "/") {
-      event.respondWith(handleShell(event));
+      event.respondWith(handleShell(event, url.searchParams.has("_fresh")));
       return;
     }
     const isI18n = url.pathname.startsWith("/i18n/") && url.pathname.endsWith(".json");

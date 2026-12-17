@@ -536,7 +536,10 @@
       }
     } catch (_) {}
 
-    setTimeout(function () { hideOverlays(root); }, 10000);
+    setTimeout(function () {
+      if (root && root.childElementCount > 0) hideOverlays(root);
+    }, 10000);
+    setTimeout(function () { hideOverlays(root); }, 25000);
 
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") saveSnapshot();

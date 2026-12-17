@@ -3,6 +3,7 @@ package pwa
 import (
 	"crypto/sha256"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -69,10 +70,11 @@ func (a *Assets) BuildManifest(authenticated bool, authToken string) []byte {
 }
 
 // ShellVersion returns a short hash of ShimJS + BootCSS so SW detects HTML shell upgrades.
-func ShellVersion() string {
+func (a *Assets) ShellVersion() string {
 	h := sha256.New()
 	h.Write([]byte(ShimJS))
 	h.Write([]byte(BootCSS()))
+	h.Write([]byte(a.BodyInject()))
 	return hex.EncodeToString(h.Sum(nil)[:6])
 }
 
@@ -90,6 +92,7 @@ func (a *Assets) BuildSW(precache []string) []byte {
 	h.Write(preJSON)
 	h.Write([]byte(ShimJS))
 	h.Write([]byte(BootCSS()))
+	h.Write([]byte(a.BodyInject()))
 	ver := hex.EncodeToString(h.Sum(nil)[:6])
 
 	out := strings.ReplaceAll(swTemplate, "__VERSION__", ver)
@@ -103,11 +106,15 @@ func (a *Assets) BuildSW(precache []string) []byte {
 // dark `:root{--background:#101010}` fallback before main.js applies Light theme tokens.
 func BootCSS() string {
 	return `<style id="agyhub-boot-css">` +
-		`:root{--agyhub-bg:#ffffff;--background:#ffffff;--shell:#ffffff;--sidebar:#f7f7f8;--content:#ffffff;--foreground:#111113;--secondary:rgba(0,0,0,.05);--muted:rgba(0,0,0,.04);--border:rgba(0,0,0,.08)}` +
-		`@media(prefers-color-scheme:dark){:root{--agyhub-bg:#070708;--background:#070708;--shell:#111114;--sidebar:#111114;--content:#070708;--foreground:#ffffff;--secondary:rgba(255,255,255,.075);--muted:rgba(255,255,255,.042);--border:rgba(255,255,255,.06)}}` +
+		`:root{--agyhub-bg:#ffffff;--agyhub-fg:#6e6e73;--agyhub-ring:rgba(0,0,0,.14);--agyhub-ring-hi:#111113;--background:#ffffff;--shell:#ffffff;--sidebar:#f7f7f8;--content:#ffffff;--foreground:#111113;--secondary:rgba(0,0,0,.05);--muted:rgba(0,0,0,.04);--border:rgba(0,0,0,.08)}` +
+		`@media(prefers-color-scheme:dark){:root{--agyhub-bg:#070708;--agyhub-fg:#8e8e93;--agyhub-ring:rgba(255,255,255,.16);--agyhub-ring-hi:#f5f5f7;--background:#070708;--shell:#111114;--sidebar:#111114;--content:#070708;--foreground:#ffffff;--secondary:rgba(255,255,255,.075);--muted:rgba(255,255,255,.042);--border:rgba(255,255,255,.06)}}` +
 		`html,body{background-color:var(--agyhub-bg) !important}` +
-		`#agyhub-splash{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:var(--agyhub-bg);transition:opacity .15s ease;pointer-events:none}` +
+		`#agyhub-splash{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--agyhub-bg);transition:opacity .15s ease;pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}` +
 		`#agyhub-splash img{width:68px;height:68px;border-radius:16px;display:block}` +
+		`@keyframes agyhub-spin{to{transform:rotate(360deg)}}` +
+		`@keyframes agyhub-fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}` +
+		`#agyhub-splash .agyhub-spin{width:18px;height:18px;border-radius:50%;border:1.8px solid var(--agyhub-ring);border-top-color:var(--agyhub-ring-hi);animation:agyhub-spin .75s linear infinite}` +
+		`#agyhub-splash .agyhub-hint{margin:0;font-size:13px;line-height:1.4;color:var(--agyhub-fg);opacity:0;animation:agyhub-fadein .28s ease .45s forwards}` +
 		`#agyhub-snap{position:fixed;inset:0;z-index:2147483645;overflow:hidden;background:var(--agyhub-bg);transition:opacity .14s ease;pointer-events:none}` +
 		`</style>`
 }
@@ -126,17 +133,28 @@ func (a *Assets) HeadInject(prewarm, snapshot bool) string {
 			`%s`+
 			`<script>window.__AGYHUB_OPTS__=%s;%s</script>`,
 		a.IconURL("apple-touch-icon.png"),
-		ShellVersion(),
+		a.ShellVersion(),
 		BootCSS(),
 		optsJSON,
 		ShimJS,
 	)
 }
 
+func (a *Assets) inlineIconDataURI() string {
+	if raw, ok := a.Icons["icon-192.png"]; ok && len(raw) > 0 && len(raw) <= 32768 {
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(raw)
+	}
+	return a.IconURL("icon-192.png")
+}
+
 func (a *Assets) BodyInject() string {
 	return fmt.Sprintf(
-		`<div id="agyhub-splash" aria-hidden="true"><img src="%s" alt=""></div>`+
-			`<script>if(window.__agyhubRestoreSnap)window.__agyhubRestoreSnap();</script>`,
-		a.IconURL("icon-192.png"),
+		`<div id="agyhub-splash" aria-hidden="true">`+
+			`<img src="%s" alt="">`+
+			`<div class="agyhub-spin"></div>`+
+			`<p id="agyhub-hint" class="agyhub-hint"></p>`+
+			`</div>`+
+			`<script>(function(){var h=document.getElementById("agyhub-hint");if(h){var zh=/^zh/i.test(navigator.language||"");h.textContent=zh?"首次打开加载较慢，请耐心等待":"First launch takes a moment…";}if(window.__agyhubRestoreSnap)window.__agyhubRestoreSnap();})();</script>`,
+		a.inlineIconDataURI(),
 	)
 }

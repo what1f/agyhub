@@ -11,6 +11,7 @@ import (
 var (
 	appConfigRe = regexp.MustCompile(`window\.__APP_CONFIG__\s*=\s*(\{.*?\});`)
 	assetHrefRe = regexp.MustCompile(`(?:src|href)="(/[^"]+\.(?:js|css)(?:\?[^"]*)?)"`)
+	mainScriptRe = regexp.MustCompile(`<script\s+src="(/main\.js(?:\?[^"]*)?)"></script>`)
 )
 
 // InjectCSRFToken populates window.__APP_CONFIG__.csrfToken with a non-empty token.
@@ -55,6 +56,8 @@ func ExtractStaticAssets(html []byte) []string {
 		seen[u] = struct{}{}
 		out = append(out, u)
 	}
+	// Defer main.js so Safari/Chrome paints the splash/snapshot on frame 1 while 4.1MB downloads over 5G.
+	out = mainScriptRe.ReplaceAll(out, []byte(`<script defer src="$1"></script>`))
 	return out
 }
 
@@ -89,5 +92,7 @@ func InjectPage(html []byte, token string, assets *pwa.Assets, prewarm, snapshot
 			}
 		}
 	}
+	// Defer main.js so Safari/Chrome paints the splash/snapshot on frame 1 while 4.1MB downloads over 5G.
+	out = mainScriptRe.ReplaceAll(out, []byte(`<script defer src="$1"></script>`))
 	return out
 }

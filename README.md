@@ -68,16 +68,22 @@ Choose `--tunnel` based on what is available:
 
 ### 2. Install `agyhub`
 
+**macOS / Linux:**
+
 ```bash
-# Option A: Prebuilt GitHub release (with automatic `go install` fallback) -> ~/.local/bin/agyhub
+# Prebuilt GitHub release (with automatic `go install` fallback) -> ~/.local/bin/agyhub
 curl -fsSL https://raw.githubusercontent.com/what1f/agyhub/main/scripts/install.sh | sh
-
-# Option B: From a local clone of this repo (requires Go toolchain matching go.mod)
-make install
-
-# Ensure ~/.local/bin is in PATH for this session
 export PATH="$HOME/.local/bin:$PATH"
 ```
+
+**Windows (PowerShell):**
+
+```powershell
+# Prebuilt GitHub release -> %LOCALAPPDATA%\agyhub\bin\agyhub.exe (auto-added to User PATH)
+irm https://raw.githubusercontent.com/what1f/agyhub/main/scripts/install.ps1 | iex
+```
+
+Or from a local clone of this repo (requires Go toolchain matching `go.mod`): `make install` (macOS/Linux) or `go install ./cmd/agyhub` (Windows).
 
 ### 3. Launch, save config, and verify
 
@@ -102,7 +108,7 @@ Verify the JSON output has:
 - Tell the user:
   1. Scan the QR code with iPhone Camera (opens Safari and sets an `HttpOnly` session cookie).
   2. In Safari, tap **Share → Add to Home Screen** (authenticated Safari sessions receive a pairing `start_url` in `manifest.webmanifest`, so the standalone Home Screen PWA signs in automatically on first launch).
-- Optional (macOS): ask if the user wants login auto-start via `agyhub service install`.
+- Optional (macOS & Windows): ask if the user wants login auto-start via `agyhub service install`.
 
 ### 5. Troubleshooting
 
@@ -110,18 +116,24 @@ Verify the JSON output has:
 |---|---|
 | `agy binary not found` | Install Antigravity CLI, or pass `--agy-bin /path/to/agy` |
 | `tailscale serve failed` / MagicDNS or HTTPS disabled | Enable MagicDNS and HTTPS Certificates in Tailscale Admin Console (`DNS` tab), or use `--tunnel cloudflare` |
-| `cloudflared not found` | Install with `brew install cloudflared` (macOS) or Cloudflare Releases |
-| `agyhub: command not found` | Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` |
+| `cloudflared not found` | `brew install cloudflared` (macOS), `winget install Cloudflare.cloudflared` (Windows), or Cloudflare Releases |
+| `agyhub: command not found` | macOS/Linux: add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`; Windows: open a new PowerShell window |
 
 ---
 
 ## Quick Start (Manual)
 
-```bash
-# 1. Install
-curl -fsSL https://raw.githubusercontent.com/what1f/agyhub/main/scripts/install.sh | sh
+**macOS / Linux:**
 
-# 2. Start (default: Tailscale Serve + token auth + terminal QR)
+```bash
+curl -fsSL https://raw.githubusercontent.com/what1f/agyhub/main/scripts/install.sh | sh
+agyhub up
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/what1f/agyhub/main/scripts/install.ps1 | iex
 agyhub up
 ```
 
@@ -160,7 +172,7 @@ agyhub up --tunnel tailscale --auth none --save
 # Bring your own reverse proxy / LAN
 agyhub up --tunnel none --listen 0.0.0.0:4401 --public-url https://agy.example.com
 
-# Auto-start on macOS login (launchd)
+# Auto-start on login (macOS launchd / Windows Task Scheduler)
 agyhub service install
 ```
 

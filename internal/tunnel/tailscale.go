@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/what1f/agyhub/internal/config"
@@ -18,10 +20,20 @@ func findTailscaleBin() (string, error) {
 	if p, err := exec.LookPath("tailscale"); err == nil {
 		return p, nil
 	}
-	candidates := []string{
-		"/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-		"/opt/homebrew/bin/tailscale",
-		"/usr/local/bin/tailscale",
+	var candidates []string
+	if runtime.GOOS == "windows" {
+		if pf := os.Getenv("ProgramFiles"); pf != "" {
+			candidates = append(candidates, filepath.Join(pf, "Tailscale", "tailscale.exe"))
+		}
+		if pf86 := os.Getenv("ProgramFiles(x86)"); pf86 != "" {
+			candidates = append(candidates, filepath.Join(pf86, "Tailscale", "tailscale.exe"))
+		}
+	} else {
+		candidates = []string{
+			"/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+			"/opt/homebrew/bin/tailscale",
+			"/usr/local/bin/tailscale",
+		}
 	}
 	for _, c := range candidates {
 		if info, err := os.Stat(c); err == nil && !info.IsDir() {

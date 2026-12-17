@@ -84,7 +84,7 @@ Usage:
   agyhub config [show|save|reset]
                              Show effective config, save current flags/env, or reset
   agyhub service [install|uninstall|status]
-                             Manage macOS launchd auto-start agent
+                             Manage login auto-start (macOS launchd / Windows Task Scheduler)
 
 Common flags (all configurable via AGYHUB_* environment variables):
   --tunnel <mode>       tailscale (default) | cloudflare | none      [AGYHUB_TUNNEL]
@@ -454,11 +454,11 @@ func cmdStatus(args []string) error {
 
 	if *jsonOut {
 		out := map[string]any{
-			"hub_up":        hubUp,
-			"proxy_up":      proxyUp,
-			"state":         st,
-			"health":        health,
-			"launchd":       daemon.LaunchdInstalled(),
+			"hub_up":            hubUp,
+			"proxy_up":          proxyUp,
+			"state":             st,
+			"health":            health,
+			"service_installed": daemon.ServiceInstalled(),
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -483,8 +483,8 @@ func cmdStatus(args []string) error {
 		fmt.Printf("tunnel:  %s (configured)\n", cfg.Tunnel)
 		fmt.Printf("auth:    %s (configured)\n", cfg.Auth)
 	}
-	if daemon.LaunchdInstalled() {
-		fmt.Printf("service: installed (%s)\n", daemon.LaunchdPlistPath())
+	if daemon.ServiceInstalled() {
+		fmt.Printf("service: installed (%s)\n", daemon.ServiceLocation())
 	}
 	return nil
 }
@@ -663,21 +663,21 @@ func cmdService(args []string) error {
 		if _, err := cfg.EnsureToken(); err != nil {
 			return err
 		}
-		plist, err := daemon.InstallLaunchd(cfg)
+		loc, err := daemon.InstallService(cfg)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("installed LaunchAgent: %s\n", plist)
+		fmt.Printf("installed service: %s\n", loc)
 		return nil
 	case "uninstall":
-		if err := daemon.UninstallLaunchd(); err != nil {
+		if err := daemon.UninstallService(); err != nil {
 			return err
 		}
-		fmt.Println("uninstalled LaunchAgent")
+		fmt.Println("uninstalled service")
 		return nil
 	case "status":
-		if daemon.LaunchdInstalled() {
-			fmt.Printf("installed (%s)\n", daemon.LaunchdPlistPath())
+		if daemon.ServiceInstalled() {
+			fmt.Printf("installed (%s)\n", daemon.ServiceLocation())
 		} else {
 			fmt.Println("not installed")
 		}

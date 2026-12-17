@@ -6,11 +6,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"syscall"
+	"runtime"
 	"time"
 
 	"github.com/what1f/agyhub/internal/config"
 	"github.com/what1f/agyhub/internal/hub"
+	"github.com/what1f/agyhub/internal/proc"
 )
 
 type Cloudflare struct{}
@@ -23,10 +24,27 @@ func findCloudflaredBin() (string, error) {
 	if p, err := exec.LookPath("cloudflared"); err == nil {
 		return p, nil
 	}
-	for _, c := range []string{"/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"} {
+	var candidates []string
+	if runtime.GOOS == "windows" {
+		if pf := os.Getenv("ProgramFiles"); pf != "" {
+			candidates = append(candidates, filepath.Join(pf, "cloudflared", "cloudflared.exe"))
+		}
+		if pf86 := os.Getenv("ProgramFiles(x86)"); pf86 != "" {
+			candidates = append(candidates, filepath.Join(pf86, "cloudflared", "cloudflared.exe"))
+		}
+		if la := os.Getenv("LOCALAPPDATA"); la != "" {
+			candidates = append(candidates, filepath.Join(la, "Microsoft", "WinGet", "Links", "cloudflared.exe"))
+		}
+	} else {
+		candidates = []string{"/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"}
+	}
+	for _, c := range candidates {
 		if info, err := os.Stat(c); err == nil && !info.IsDir() {
 			return c, nil
 		}
+	}
+	if runtime.GOOS == "windows" {
+		return "", fmt.Errorf("cloudflared not found (install with: winget install Cloudflare.cloudflared)")
 	}
 	return "", fmt.Errorf("cloudflared not found (install with: brew install cloudflared)")
 }
@@ -55,7 +73,7 @@ func (Cloudflare) Start(cfg config.Config) (Result, error) {
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.Stdin = nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	proc.Detach(cmd)
 
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
@@ -81,21 +99,11 @@ func (Cloudflare) Start(cfg config.Config) (Result, error) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	_ = syscall.Kill(pid, syscall.SIGTERM)
+	proc.Stop(pid)
 	return Result{}, fmt.Errorf("timed out waiting for cloudflared tunnel URL; see %s", logPath)
 }
 
 func (Cloudflare) Stop(_ config.Config, prevPID int) error {
-	if prevPID <= 0 || !hub.PIDAlive(prevPID) {
-		return nil
-	}
-	_ = syscall.Kill(prevPID, syscall.SIGTERM)
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && hub.PIDAlive(prevPID) {
-		time.Sleep(100 * time.Millisecond)
-	}
-	if hub.PIDAlive(prevPID) {
-		_ = syscall.Kill(prevPID, syscall.SIGKILL)
-	}
+	proc.Stop(prevPID)
 	return nil
 }

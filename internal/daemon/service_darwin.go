@@ -1,3 +1,5 @@
+//go:build darwin
+
 package daemon
 
 import (
@@ -5,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/what1f/agyhub/internal/config"
@@ -13,16 +14,13 @@ import (
 
 const LaunchdLabel = "com.what1f.agyhub"
 
-func LaunchdPlistPath() string {
+func ServiceLocation() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, "Library", "LaunchAgents", LaunchdLabel+".plist")
 }
 
-// InstallLaunchd writes a macOS LaunchAgent that keeps agyhub up on login.
-func InstallLaunchd(cfg config.Config) (string, error) {
-	if runtime.GOOS != "darwin" {
-		return "", fmt.Errorf("launchd service installation is only supported on macOS")
-	}
+// InstallService writes a macOS LaunchAgent that keeps agyhub up on login.
+func InstallService(cfg config.Config) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -30,12 +28,11 @@ func InstallLaunchd(cfg config.Config) (string, error) {
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
-	// Persist current non-secret config so launchd boots with the exact same tunnel/auth/ports.
 	if err := cfg.Save(); err != nil {
 		return "", err
 	}
 
-	plistPath := LaunchdPlistPath()
+	plistPath := ServiceLocation()
 	if err := os.MkdirAll(filepath.Dir(plistPath), 0o755); err != nil {
 		return "", err
 	}
@@ -93,11 +90,8 @@ func InstallLaunchd(cfg config.Config) (string, error) {
 	return plistPath, nil
 }
 
-func UninstallLaunchd() error {
-	if runtime.GOOS != "darwin" {
-		return fmt.Errorf("launchd service removal is only supported on macOS")
-	}
-	plistPath := LaunchdPlistPath()
+func UninstallService() error {
+	plistPath := ServiceLocation()
 	_ = exec.Command("launchctl", "unload", "-w", plistPath).Run()
 	if err := os.Remove(plistPath); err != nil && !os.IsNotExist(err) {
 		return err
@@ -105,7 +99,7 @@ func UninstallLaunchd() error {
 	return nil
 }
 
-func LaunchdInstalled() bool {
-	_, err := os.Stat(LaunchdPlistPath())
+func ServiceInstalled() bool {
+	_, err := os.Stat(ServiceLocation())
 	return err == nil
 }

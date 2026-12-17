@@ -9,11 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/what1f/agyhub/internal/config"
 	"github.com/what1f/agyhub/internal/hub"
+	"github.com/what1f/agyhub/internal/proc"
 )
 
 // State is persisted in ~/.agyhub/state.json (never stores secrets).
@@ -120,19 +120,9 @@ func FetchHealth(listen string) (*HealthInfo, error) {
 	return &info, nil
 }
 
-// KillProcess cleanly stops a PID (SIGTERM then SIGKILL after timeout).
+// KillProcess cleanly stops a PID.
 func KillProcess(pid int) {
-	if pid <= 0 || !hub.PIDAlive(pid) {
-		return
-	}
-	_ = syscall.Kill(pid, syscall.SIGTERM)
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && hub.PIDAlive(pid) {
-		time.Sleep(100 * time.Millisecond)
-	}
-	if hub.PIDAlive(pid) {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-	}
+	proc.Stop(pid)
 }
 
 // StartProxyDetached launches `agyhub _serve` in the background.
@@ -165,7 +155,7 @@ func StartProxyDetached(cfg config.Config, token string) (int, error) {
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.Stdin = nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	proc.Detach(cmd)
 
 	if err := cmd.Start(); err != nil {
 		return 0, fmt.Errorf("failed to spawn proxy daemon: %w", err)

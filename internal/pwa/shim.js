@@ -108,16 +108,32 @@
     } catch (_) {}
   }
 
-  // Apply saved app theme synchronously at T=0 (overrides iOS system dark mode if app is light).
+  // Apply saved app theme synchronously at T=0 and pass Antigravity's native `hostTheme`
+  // boot hint in location.search so main.js never defaults to Dark (themeMode=3) while
+  // waiting for JetboxSubscribeToState over 5G.
   var _bootThemeObj = null;
+  var _addedHostTheme = false;
   try {
     var savedThemeRaw = localStorage.getItem(THEME_KEY);
+    var bootScheme = "light";
     if (savedThemeRaw) {
       _bootThemeObj = JSON.parse(savedThemeRaw);
       applyBootTheme(_bootThemeObj);
+      if (_bootThemeObj && (_bootThemeObj.scheme === "dark" || _bootThemeObj.scheme === "light")) {
+        bootScheme = _bootThemeObj.scheme;
+      }
     } else {
       var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      applyBootTheme({ bg: sysDark ? "#070708" : "#ffffff", scheme: sysDark ? "dark" : "light" });
+      bootScheme = sysDark ? "dark" : "light";
+      applyBootTheme({ bg: sysDark ? "#070708" : "#ffffff", scheme: bootScheme });
+    }
+    if (window.history && window.history.replaceState) {
+      var uBoot = new URL(window.location.href);
+      if (!uBoot.searchParams.has("hostTheme")) {
+        uBoot.searchParams.set("hostTheme", bootScheme);
+        window.history.replaceState(window.history.state, "", uBoot.pathname + uBoot.search + uBoot.hash);
+        _addedHostTheme = true;
+      }
     }
   } catch (_) {}
 
@@ -447,6 +463,14 @@
     snapHidden = true;
     metrics.handoffMs = Math.round(performance.now() - metrics.bootStart);
     if (root) transferDraftToRealApp(root);
+    if (_addedHostTheme && window.history && window.history.replaceState) {
+      try {
+        var uClean = new URL(window.location.href);
+        uClean.searchParams.delete("hostTheme");
+        window.history.replaceState(window.history.state, "", uClean.pathname + uClean.search + uClean.hash);
+        _addedHostTheme = false;
+      } catch (_) {}
+    }
     ["agyhub-snap", "agyhub-splash"].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;

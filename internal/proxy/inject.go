@@ -56,8 +56,6 @@ func ExtractStaticAssets(html []byte) []string {
 		seen[u] = struct{}{}
 		out = append(out, u)
 	}
-	// Defer main.js so Safari/Chrome paints the splash/snapshot on frame 1 while 4.1MB downloads over 5G.
-	out = mainScriptRe.ReplaceAll(out, []byte(`<script defer src="$1"></script>`))
 	return out
 }
 

@@ -727,7 +727,7 @@ func cmdServe(args []string) error {
 func buildProxyServer(cfg config.Config, tok string) (*proxy.Server, *http.Server) {
 	tokens := hub.NewTokenProvider(cfg.HubPort)
 	guard := auth.NewGuard(cfg.Auth, tok)
-	assets := pwa.NewAssets(cfg.IconsDir())
+	assets := pwa.NewAssets()
 	prewarmer := proxy.NewPrewarmer(cfg.Prewarm, cfg.HubPort, cfg.PrewarmPath(), tokens)
 	srv := proxy.NewServer(proxy.Options{
 		HubPort:   cfg.HubPort,

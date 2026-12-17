@@ -17,13 +17,26 @@ var swTemplate string
 //go:embed shim.js
 var ShimJS string
 
+//go:embed icons/apple-touch-icon.png
+var appleTouchIconPNG []byte
+
+//go:embed icons/icon-192.png
+var icon192PNG []byte
+
+//go:embed icons/icon-512.png
+var icon512PNG []byte
+
 type Assets struct {
 	Icons      map[string][]byte
 	IconHashes map[string]string
 }
 
-func NewAssets(iconsDir string) *Assets {
-	icons := EnsureIcons(iconsDir)
+func NewAssets() *Assets {
+	icons := map[string][]byte{
+		"apple-touch-icon.png": appleTouchIconPNG,
+		"icon-192.png":         icon192PNG,
+		"icon-512.png":         icon512PNG,
+	}
 	hashes := make(map[string]string, len(icons))
 	for name, raw := range icons {
 		sum := sha256.Sum256(raw)
@@ -123,6 +136,7 @@ func (a *Assets) HeadInject(prewarm, snapshot bool) string {
 	optsJSON := fmt.Sprintf(`{"prewarm":%t,"snapshot":%t}`, prewarm, snapshot)
 	return fmt.Sprintf(
 		`<link rel="manifest" href="/agyhub/manifest.webmanifest">`+
+			`<link rel="icon" type="image/png" sizes="192x192" href="%s">`+
 			`<link rel="apple-touch-icon" sizes="180x180" href="%s">`+
 			`<meta name="apple-mobile-web-app-capable" content="yes">`+
 			`<meta name="mobile-web-app-capable" content="yes">`+
@@ -132,6 +146,7 @@ func (a *Assets) HeadInject(prewarm, snapshot bool) string {
 			`<meta id="agyhub-theme-color" name="theme-color" content="#ffffff">`+
 			`%s`+
 			`<script>window.__AGYHUB_OPTS__=%s;%s</script>`,
+		a.IconURL("icon-192.png"),
 		a.IconURL("apple-touch-icon.png"),
 		a.ShellVersion(),
 		BootCSS(),

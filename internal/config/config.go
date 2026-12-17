@@ -82,7 +82,6 @@ func (c Config) PrewarmPath() string { return filepath.Join(c.StateDir, "prewarm
 func (c Config) ProxyLog() string    { return filepath.Join(c.StateDir, "proxy.log") }
 func (c Config) HubLog() string      { return filepath.Join(c.StateDir, "hub.log") }
 func (c Config) TunnelLog() string   { return filepath.Join(c.StateDir, "tunnel.log") }
-func (c Config) IconsDir() string    { return filepath.Join(c.StateDir, "icons") }
 
 // ListenPort parses the TCP port from Listen.
 func (c Config) ListenPort() (int, error) {

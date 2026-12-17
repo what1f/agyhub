@@ -146,7 +146,7 @@ func TestAuthPairingAndStaticCacheE2E(t *testing.T) {
 
 	tokens := hub.NewTokenProviderFromPath(discPath)
 	guard := auth.NewGuard("token", "secret-token-12345")
-	assets := pwa.NewAssets(filepath.Join(tmp, "icons"))
+	assets := pwa.NewAssets()
 	prewarmer := proxy.NewPrewarmer(true, hubPort, filepath.Join(tmp, "prewarm.json"), tokens)
 
 	srv := proxy.NewServer(proxy.Options{
@@ -267,7 +267,7 @@ func TestWebSocketCSRFRotationAndZeroRTTPrewarmE2E(t *testing.T) {
 
 	tokens := hub.NewTokenProviderFromPath(discPath)
 	guard := auth.NewGuard("token", "ws-secret-token")
-	assets := pwa.NewAssets(filepath.Join(tmp, "icons"))
+	assets := pwa.NewAssets()
 	prewarmer := proxy.NewPrewarmer(true, hubPort, filepath.Join(tmp, "prewarm.json"), tokens)
 
 	srv := proxy.NewServer(proxy.Options{

@@ -132,6 +132,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 
 	// 1. Public agyhub endpoints (always accessible before auth)
+	// Note: /agyhub/sw.js stays public (contains no secrets) so browsers can always update
+	// stale service workers and clear old cached shells after auth/token changes.
 	switch {
 	case p == "/agyhub/health":
 		w.Header().Set("Content-Type", "application/json")
@@ -151,6 +153,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/agyhub/manifest.webmanifest":
 		s.serveManifest(w, r)
 		return
+	case p == "/agyhub/sw.js":
+		s.serveSW(w, r)
+		return
 	}
 
 	// 2. Enforce authentication for everything else
@@ -161,12 +166,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// 3. Authenticated agyhub endpoints
-	if p == "/agyhub/sw.js" {
-		s.serveSW(w, r)
 		return
 	}
 

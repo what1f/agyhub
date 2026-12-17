@@ -86,15 +86,16 @@ func (a *Assets) BuildSW(precache []string) []byte {
 }
 
 // BootCSS styles the fallback splash and instant last-frame DOM snapshot overlay.
+// Uses CSS variable --agyhub-bg initialized synchronously from Antigravity's actual last theme
+// (avoiding dark->light flash when iOS is in Dark Mode but Antigravity uses Light Theme).
 func BootCSS() string {
 	return `<style id="agyhub-boot-css">` +
-		`html{background:#ffffff}` +
-		`@media(prefers-color-scheme:dark){html{background:#070708}}` +
-		`#agyhub-splash{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:#ffffff;transition:opacity .15s ease;pointer-events:none}` +
-		`@media(prefers-color-scheme:dark){#agyhub-splash{background:#070708}}` +
+		`:root{--agyhub-bg:#ffffff}` +
+		`@media(prefers-color-scheme:dark){:root{--agyhub-bg:#070708}}` +
+		`html{background:var(--agyhub-bg)}` +
+		`#agyhub-splash{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:var(--agyhub-bg);transition:opacity .15s ease;pointer-events:none}` +
 		`#agyhub-splash img{width:68px;height:68px;border-radius:16px;display:block}` +
-		`#agyhub-snap{position:fixed;inset:0;z-index:2147483645;overflow:hidden;background:#ffffff;transition:opacity .14s ease;pointer-events:none}` +
-		`@media(prefers-color-scheme:dark){#agyhub-snap{background:#070708}}` +
+		`#agyhub-snap{position:fixed;inset:0;z-index:2147483645;overflow:hidden;background:var(--agyhub-bg);transition:opacity .14s ease;pointer-events:none}` +
 		`</style>`
 }
 
@@ -107,8 +108,7 @@ func (a *Assets) HeadInject(prewarm, snapshot bool) string {
 			`<meta name="mobile-web-app-capable" content="yes">`+
 			`<meta name="apple-mobile-web-app-title" content="Antigravity">`+
 			`<meta name="apple-mobile-web-app-status-bar-style" content="default">`+
-			`<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">`+
-			`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070708">`+
+			`<meta id="agyhub-theme-color" name="theme-color" content="#ffffff">`+
 			`%s`+
 			`<script>window.__AGYHUB_OPTS__=%s;%s</script>`,
 		a.IconURL("apple-touch-icon.png"),

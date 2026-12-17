@@ -12,6 +12,108 @@
   });
 
   // ---------------------------------------------------------------------------
+  // 0. Sync Antigravity's Real Theme (--background + CSS vars + status bar) at T=0
+  // ---------------------------------------------------------------------------
+  var THEME_KEY = "agyhub_theme_v1";
+
+  function parseColorToHexAndScheme(raw) {
+    if (!raw) return null;
+    raw = raw.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) {
+      var r = parseInt(raw.slice(1, 3), 16);
+      var g = parseInt(raw.slice(3, 5), 16);
+      var b = parseInt(raw.slice(5, 7), 16);
+      var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return { hex: raw.toLowerCase(), scheme: lum < 128 ? "dark" : "light" };
+    }
+    var m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(raw);
+    if (m) {
+      var r2 = Number(m[1]), g2 = Number(m[2]), b2 = Number(m[3]);
+      var lum2 = 0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2;
+      var hex = "#" + ((1 << 24) + (r2 << 16) + (g2 << 8) + b2).toString(16).slice(1);
+      return { hex: hex, scheme: lum2 < 128 ? "dark" : "light" };
+    }
+    return null;
+  }
+
+  function applyBootTheme(themeObj) {
+    if (!themeObj || !themeObj.bg) return;
+    try {
+      var rootEl = document.documentElement;
+      if (themeObj.cssVars && typeof themeObj.cssVars === "object") {
+        var keys = Object.keys(themeObj.cssVars);
+        for (var i = 0; i < keys.length; i++) {
+          rootEl.style.setProperty(keys[i], themeObj.cssVars[keys[i]]);
+        }
+      }
+      rootEl.style.setProperty("--agyhub-bg", themeObj.bg);
+      rootEl.style.backgroundColor = themeObj.bg;
+      if (themeObj.scheme === "dark" || themeObj.scheme === "light") {
+        rootEl.style.colorScheme = themeObj.scheme;
+      }
+      var meta = document.getElementById("agyhub-theme-color");
+      if (meta) meta.setAttribute("content", themeObj.bg);
+    } catch (_) {}
+  }
+
+  var lastThemeSig = "";
+
+  function detectAndSyncLiveTheme() {
+    try {
+      var rootEl = document.documentElement;
+      // Antigravity writes its authoritative theme tokens as inline CSS vars on <html>.
+      var appBg = rootEl.style.getPropertyValue("--background").trim() ||
+        getComputedStyle(rootEl).getPropertyValue("--background").trim();
+      var parsed = parseColorToHexAndScheme(appBg);
+      if (!parsed && document.body) {
+        parsed = parseColorToHexAndScheme(getComputedStyle(document.body).backgroundColor);
+      }
+      if (!parsed) return;
+
+      var bodyCls = document.body ? document.body.className : "";
+      var sig = parsed.hex + "|" + parsed.scheme + "|" + bodyCls;
+      if (sig === lastThemeSig) return;
+      lastThemeSig = sig;
+
+      // Capture Antigravity's CSS custom properties so DOM snapshots render pixel-identically at T=0.
+      var cssVars = {};
+      var st = rootEl.style;
+      for (var i = 0; i < st.length; i++) {
+        var prop = st[i];
+        if (prop && prop.indexOf("--") === 0 && prop !== "--agyhub-bg") {
+          cssVars[prop] = st.getPropertyValue(prop).trim();
+        }
+      }
+
+      var obj = {
+        bg: parsed.hex,
+        scheme: parsed.scheme,
+        bodyClass: bodyCls,
+        cssVars: cssVars,
+      };
+      var meta = document.getElementById("agyhub-theme-color");
+      if (meta) meta.setAttribute("content", parsed.hex);
+      rootEl.style.setProperty("--agyhub-bg", parsed.hex);
+      rootEl.style.backgroundColor = parsed.hex;
+      rootEl.style.colorScheme = parsed.scheme;
+      localStorage.setItem(THEME_KEY, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  // Apply saved app theme synchronously at T=0 (overrides iOS system dark mode if app is light).
+  var _bootThemeObj = null;
+  try {
+    var savedThemeRaw = localStorage.getItem(THEME_KEY);
+    if (savedThemeRaw) {
+      _bootThemeObj = JSON.parse(savedThemeRaw);
+      applyBootTheme(_bootThemeObj);
+    } else {
+      var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyBootTheme({ bg: sysDark ? "#070708" : "#ffffff", scheme: sysDark ? "dark" : "light" });
+    }
+  } catch (_) {}
+
+  // ---------------------------------------------------------------------------
   // 1. Canonical JSON key matching Go's encoding/json map key ordering
   // ---------------------------------------------------------------------------
   function stableStringify(v) {
@@ -113,7 +215,7 @@
         var reqUrl = typeof input === "string" ? input : (input && input.url) || "";
         if (preWS && !preClosed && isConnectWSUrl(reqUrl)) {
           metrics.primingBypassed = true;
-          return Promise.resolve(new Response("", { status: 204 }));
+          return Promise.resolve(new Response(null, { status: 204 }));
         }
       } catch (_) {}
       return NativeFetch(input, init);
@@ -289,15 +391,17 @@
   }
 
   function saveSnapshot() {
+    detectAndSyncLiveTheme();
     if (!opts.snapshot) return;
     try {
       var root = document.getElementById("root");
       if (!isMeaningfulRoot(root)) return;
       var html = sanitizeClone(root);
       if (!html || html.length < 64 || html.length > MAX_SNAP_LEN) return;
-      var bg = getComputedStyle(document.body).backgroundColor || "";
-      var theme = document.documentElement.style.colorScheme ||
-        (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      var savedTheme = null;
+      try { savedTheme = JSON.parse(localStorage.getItem(THEME_KEY) || "null"); } catch (_) {}
+      var bg = (savedTheme && savedTheme.bg) || getComputedStyle(document.body).backgroundColor || "";
+      var theme = (savedTheme && savedTheme.scheme) || document.documentElement.style.colorScheme || "light";
       localStorage.setItem(SNAP_KEY, JSON.stringify({
         html: html,
         bg: bg,
@@ -346,6 +450,11 @@
 
   // Expose synchronous restore hook called right after <div id="root"></div>
   window.__agyhubRestoreSnap = function () {
+    try {
+      if (_bootThemeObj && _bootThemeObj.bodyClass && document.body && !document.body.className) {
+        document.body.className = _bootThemeObj.bodyClass;
+      }
+    } catch (_) {}
     if (!opts.snapshot) return;
     try {
       var raw = localStorage.getItem(SNAP_KEY);
@@ -392,11 +501,16 @@
     if (root) {
       if (isMeaningfulRoot(root)) {
         hideOverlays(root);
+        scheduleSave();
       } else {
         obs = new MutationObserver(function () {
           if (!snapHidden && isMeaningfulRoot(root)) {
-            // Let React commit its frame before removing snapshot.
-            requestAnimationFrame(function () { hideOverlays(root); });
+            // Let React commit its frame before removing snapshot, then capture live theme & snapshot.
+            requestAnimationFrame(function () {
+              hideOverlays(root);
+              detectAndSyncLiveTheme();
+              setTimeout(saveSnapshot, 1200);
+            });
           } else if (snapHidden) {
             scheduleSave();
           }
@@ -404,6 +518,15 @@
         obs.observe(root, { childList: true, subtree: true, characterData: true });
       }
     }
+
+    // Watch html/body class/style mutations so switching light/dark updates status bar immediately.
+    try {
+      var themeObs = new MutationObserver(function () { detectAndSyncLiveTheme(); });
+      themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+      if (document.body) {
+        themeObs.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+      }
+    } catch (_) {}
 
     setTimeout(function () { hideOverlays(root); }, 10000);
 
